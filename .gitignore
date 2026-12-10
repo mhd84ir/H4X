@@ -2,6 +2,7 @@ build/
 __pycache__/
 *.pyc
 *.pdf
+!report/getppid_report.pdf
 qa_render/
 qa_text.json
 assets/

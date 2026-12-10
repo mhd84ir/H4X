@@ -1,0 +1,114 @@
+% call path of getppid() in H4X — included by getppid_report.tex
+\begin{latin}
+\begin{center}
+\begin{tikzpicture}[
+  font=\footnotesize,
+  every node/.style={align=left},
+  base/.style={rounded corners=3pt, inner sep=5pt, line width=0.7pt},
+  ubox/.style={base, draw=blue!60!black, fill=blue!6, text width=5.3cm},
+  kbox/.style={base, draw=orange!70!black, fill=orange!7, text width=6.2cm},
+  new/.style={draw=green!50!black, fill=green!8, line width=1.1pt},
+  arr/.style={-{Stealth[length=2.4mm]}, line width=0.8pt, draw=black!75},
+  cross/.style={-{Stealth[length=2.8mm]}, line width=1.3pt, draw=red!70!black},
+  tfl/.style={densely dotted, line width=0.8pt, draw=black!60},
+  lane/.style={font=\small\bfseries\sffamily},
+]
+\coordinate (ux) at (2.85,0);
+\coordinate (kx) at (12.95,0);
+\coordinate (bx) at (7.6,0);
+
+% ---- user lane ----
+\node[lane] (uh) at (ux) {User mode (U)};
+\node[ubox, new, below=3mm of uh] (U1) {%
+  {\bfseries user/sh.c:188--189}\\
+  shell command \texttt{getppid}\\
+  \texttt{uprintf(..., getppid())}};
+\node[ubox, new, below=4mm of U1] (U2) {%
+  {\bfseries user/ulib.c:26}\\
+  \texttt{int getppid(void)}\\
+  $\rightarrow$ \texttt{usyscall(SYS\_getppid, ...)}};
+\node[ubox, below=4mm of U2] (U3) {%
+  {\bfseries user/ulib.c:7--17} \texttt{usyscall}\\
+  \texttt{a7 = 24}\quad \texttt{a0..a4 = 0}\\
+  \texttt{ecall}};
+
+% ---- kernel lane ----
+\node[lane] (kh) at (kx) {Kernel mode (S)};
+\node[kbox] (K1) at (U3 -| kx) {%
+  {\bfseries kernel/trap.S:8--50} \texttt{uservec}\\
+  \texttt{csrrw a0, sscratch, a0}\quad(\texttt{a0} = tf)\\
+  save all user registers into the trapframe\\
+  \texttt{call usertrap}};
+\node[kbox, below=4mm of K1] (K2) {%
+  {\bfseries kernel/trap.c:39--46} \texttt{usertrap(tf)}\\
+  \texttt{scause == SCAUSE\_ECALL\_U}\quad(8)\\
+  \texttt{tf->sepc += 4}\\
+  \texttt{syscall(tf)}};
+\node[kbox, below=4mm of K2] (K3) {%
+  {\bfseries kernel/syscall.c:59--61} \texttt{syscall(tf)}\\
+  \texttt{num = tf->a7}\quad(= 24)\\
+  \texttt{0 < num < NSYSCALL}\quad(25)\\
+  \texttt{tf->a0 = handlers[num](tf)}};
+\node[kbox, new, below=4mm of K3] (K4) {%
+  {\bfseries kernel/sysproc.c:49--53} \texttt{sys\_getppid(tf)}\\
+  \texttt{p = myproc()}\quad(proc.c:55 $\rightarrow$ \texttt{current})\\
+  \texttt{return p ? p->parent\_pid : -1}};
+\node[kbox, below=4mm of K4] (K5) {%
+  {\bfseries kernel/trap.c:55, 28--37} \texttt{usertrapret(tf)}\\
+  \texttt{SPP = 0}\ (back to U),\ \texttt{sscratch = tf}\\
+  \texttt{sepc = tf->sepc}};
+\node[kbox, below=4mm of K5] (K6) {%
+  {\bfseries kernel/trap.S:55--93} \texttt{userret}\\
+  restore registers;\ \texttt{ld a0, 72(t6)}\\
+  \texttt{csrw sepc, t0}\quad \texttt{sret}};
+
+\node[ubox, new] (U4) at (K6 -| ux) {%
+  {\bfseries user/ulib.c:17 $\rightarrow$ user/sh.c}\\
+  \texttt{return r0}\quad(\texttt{a0} = PPID)\\
+  sh.c prints:\\
+  \texttt{getppid: pid 3, parent pid 2}};
+
+% ---- trapframe ----
+\node[base, draw=black!70, fill=white, text width=3.0cm, font=\scriptsize]
+  (TF) at (K3 -| bx) {%
+  {\bfseries\footnotesize trapframe} (\texttt{shell\_tf})\\[2pt]
+  \texttt{+128 a7\ \ \ = 24}\\
+  \texttt{+72\ \ a0\ \ \ = PPID}\\
+  \texttt{+248 sepc = ecall+4}};
+
+% ---- arrows ----
+\draw[arr] (U1) -- (U2);
+\draw[arr] (U2) -- (U3);
+\draw[arr] (K1) -- (K2);
+\draw[arr] (K2) -- (K3);
+\draw[arr] (K3) -- (K4);
+\draw[arr] (K4) -- (K5);
+\draw[arr] (K5) -- (K6);
+\draw[cross] (U3.east) -- node[above, font=\scriptsize\bfseries] {ecall (trap)} (K1.west);
+\draw[cross] (K6.west) -- node[above, font=\scriptsize\bfseries] {sret} (U4.east);
+\draw[arr, dashed, draw=black!45] (U3.south) -- node[right, font=\scriptsize, text width=2.4cm]
+  {user code waits;\\resumes at\\\texttt{ecall + 4}} (U4.north);
+\coordinate (tfx) at ($(TF.north east) + (-0.35,0)$);
+\draw[tfl] (tfx) |- ([yshift=-5mm]K1.west);
+\draw[tfl] (TF.east) -- (K3.west);
+\draw[tfl] (tfx |- TF.south) |- ([yshift=5mm]K6.west);
+
+% ---- lanes + boundary ----
+\begin{scope}[on background layer]
+  \path let \p1 = (uh.north), \p2 = (K6.south) in
+    coordinate (top) at (0,\y1+4pt) coordinate (bot) at (0,\y2-6pt);
+  \fill[blue!3, rounded corners=4pt] ($(U1.west |- top) + (-0.15,0)$) rectangle (bx |- bot);
+  \fill[orange!4, rounded corners=4pt] (bx |- top) rectangle ($(K6.east |- bot) + (0.15,0)$);
+  \draw[densely dashed, line width=0.8pt, draw=black!50] (bx |- top) -- (bx |- bot);
+\end{scope}
+\end{tikzpicture}
+\end{center}
+
+\smallskip
+\centering\footnotesize
+\tikz\node[draw=green!50!black, fill=green!8, line width=1.1pt, rounded corners=2pt, minimum width=5mm, minimum height=3mm]{}; code added in this project
+\quad
+\tikz\draw[-{Stealth[length=2.4mm]}, line width=1.3pt, draw=red!70!black](0,0)--(0.7,0); privilege-mode switch
+\quad
+\tikz\draw[densely dotted, line width=0.8pt, draw=black!60](0,0)--(0.7,0); trapframe access
+\end{latin}

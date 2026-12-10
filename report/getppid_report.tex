@@ -1,0 +1,174 @@
+% !TEX program = xelatex
+%  پروژه اول — پیاده‌سازی فراخوانی سیستمی getppid در H4X
+%  کامپایل (در پوشه‌ی report):  xelatex getppid_report.tex
+\documentclass[12pt,a4paper]{article}
+\usepackage[a4paper,top=2.4cm,bottom=2.3cm,left=2.2cm,right=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{array,booktabs,enumitem,fancyhdr,titlesec,tabularx}
+\usepackage{xcolor,listings,tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xepersian}
+
+% ---------- fonts ----------
+\makeatletter
+\newcommand{\osfonts}[2]{\gdef#1{}\@for\@fn:=#2\do{\ifx#1\@empty\IfFontExistsTF{\@fn}{\xdef#1{\@fn}}{}\fi}}
+\makeatother
+\osfonts{\mainfontname}{B Zar,B Nazanin,Vazirmatn,Vazir,Shabnam,IRANSans,Amiri,Noto Naskh Arabic,Times New Roman,Geeza Pro}
+\osfonts{\sansfontname}{Vazirmatn,Vazir,Shabnam,IRANSans,B Nazanin,\mainfontname}
+\osfonts{\latinfontname}{Times New Roman,TeX Gyre Termes,Latin Modern Roman}
+\osfonts{\monofontname}{Menlo,Monaco,Courier New,Latin Modern Mono}
+\settextfont[Scale=1.14]{\mainfontname}
+\setlatintextfont[Scale=1.0]{\latinfontname}
+\setlatinmonofont[Scale=0.86]{\monofontname}
+\newfontfamily\titlefont[Script=Arabic,Scale=1.0]{\sansfontname}
+
+% ---------- helpers ----------
+\newcommand{\code}[1]{\lr{\mbox{\texttt{#1}}}}
+\newcommand{\dsh}{\lr{\textemdash}}
+\renewcommand{\emph}[1]{\textbf{#1}}
+
+% ---------- listings ----------
+\definecolor{addc}{HTML}{1A7F37}
+\definecolor{delc}{HTML}{CF222E}
+\definecolor{hunkc}{HTML}{8250DF}
+\definecolor{filec}{HTML}{0550AE}
+\definecolor{codebg}{HTML}{F6F8FA}
+\lstdefinelanguage{udiff}{
+  morecomment=[f][\color{addc}]{+},
+  morecomment=[f][\color{delc}]{-},
+  morecomment=[f][\color{hunkc}]{@@},
+  morecomment=[f][\color{filec}\bfseries]{diff},
+}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  frame=none,
+  xleftmargin=4pt, xrightmargin=4pt,
+  columns=fullflexible, keepspaces=true,
+  showstringspaces=false, breaklines=true,
+  aboveskip=6pt, belowskip=6pt,
+}
+
+% ---------- headings ----------
+\renewcommand{\thesection}{\arabic{section}}
+\titleformat{\section}{\Large\bfseries}{\thesection.}{0.5em}{}[{\titlerule[0.8pt]}]
+\titlespacing*{\section}{0pt}{1.4em}{0.8em}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.5em}{}
+
+% ---------- page ----------
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[R]{\small اصول سیستم‌های عامل}
+\fancyhead[L]{\small پروژه اول \dsh{} \lr{getppid}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\parskip}{3pt plus 1.5pt}
+\setlength{\emergencystretch}{3em}
+\linespread{1.2}
+\setlist{itemsep=2pt,topsep=3pt}
+\renewcommand{\labelitemi}{$\bullet$}
+\renewcommand{\arraystretch}{1.3}
+
+\begin{document}
+
+\begin{center}
+{\titlefont\bfseries\LARGE پروژه اول: پیاده‌سازی فراخوانی سیستمی \lr{getppid}}\\[4pt]
+{\large درس اصول سیستم‌های عامل \dsh{} پاییز ۱۴۰۵}\\[5pt]
+محمد حسین دهقان \quad \dsh \quad 40213415\\[3pt]
+مخزن: \lr{\url{https://github.com/mhd84ir/H4X}}
+\end{center}
+
+%==============================================================================
+\section{تغییرات کد}
+
+فراخوان جدید \code{getppid} شناسه‌ی پردازه‌ی والدِ پردازه‌ی جاری را برمی‌گرداند.
+پایه‌ی کار آخرین کامیت مخزن اصلی (\code{6082025}) است. شماره‌های \code{1} تا \code{23} قبلاً گرفته شده بودند، پس فراخوان جدید شماره‌ی \code{24} را گرفت.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\raggedleft\arraybackslash}p{4.4cm} X}
+\toprule
+\textbf{فایل} & \textbf{تغییر و دلیل آن} \\
+\midrule
+\code{kernel/syscall.h} & \code{SYS\_getppid = 24}، و \code{NSYSCALL} از \code{24} به \code{25} تا جدول یک خانه بزرگ‌تر شود و شماره‌ی \code{24} از بررسی بازه رد نشود. \code{user/user.h} هم همین فایل را \lr{include} می‌کند، پس کاربر و هسته یک شماره می‌بینند. \\
+\code{kernel/syscall.c} & اعلان \code{sys\_getppid} و درایه‌ی \code{[SYS\_getppid]} در جدول \code{handlers}، تا \code{syscall()} درخواست شماره‌ی \code{24} را به تابع جدید بفرستد. \\
+\code{kernel/sysproc.c} & تابع \code{sys\_getppid}: فیلد \code{parent\_pid} پردازه‌ی جاری را برمی‌گرداند؛ اگر پردازه‌ی جاری وجود نداشته باشد \code{-1}. \\
+\code{user/user.h} & پیش‌اعلان \code{int getppid(void)} برای برنامه‌های کاربر. \\
+\code{user/ulib.c} & \lr{wrapper} سمت کاربر: \code{usyscall} را با شماره‌ی \code{SYS\_getppid} صدا می‌زند. \\
+\code{user/sh.c} & فرمان \code{getppid} در پوسته که \lr{pid} و \lr{ppid} را چاپ می‌کند، و یک خط در \code{help}. \\
+\code{scripts/}\newline\code{smoke-qemu.sh} & آزمون خودکار: \code{getppid} در سه سطح پوسته اجرا و خروجی هر سطح بررسی می‌شود. \\
+\code{scripts/}\newline\code{check-assignments.sh} & بررسی وجود \code{SYS\_getppid} و \code{sys\_getppid} در \code{make test}. \\
+\code{README.md} & معرفی فرمان \code{getppid} در فهرست فرمان‌های پوسته. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+هسته خودش والد هر پردازه را نگه می‌دارد: \code{struct proc} فیلد \code{parent\_pid} دارد (\code{kernel/proc.h:17})، \code{procinit} برای پوسته‌ی ریشه آن را برابر \lr{pid} پردازه‌ی \code{init} می‌گذارد (\code{proc.c:43}) و \code{allocproc} هنگام \code{fork} آن را برابر \lr{pid} پردازه‌ی جاری قرار می‌دهد (\code{proc.c:65}).
+پس \code{sys\_getppid} فقط کافی است همین فیلد را از رکورد \code{myproc()} بخواند. اگر \code{myproc()} مقدار \code{NULL} بدهد، مقدار خطای \code{-1} برگردانده می‌شود؛ همان قراردادی که \code{sys\_getpid} و فراخوان‌های دیگر \lr{H4X} برای خطا دارند.
+تغییرات کد هسته و برنامه‌های کاربر در زیر آمده است (تغییرات اسکریپت‌های آزمون و \code{README.md} در مخزن هست):
+
+\begin{latin}
+\lstinputlisting[language=udiff]{output/getppid.diff}
+\end{latin}
+
+%==============================================================================
+\section{مسیر درخواست \lr{getppid} از برنامه‌ی کاربر تا هسته و برگشت}
+
+\begin{figure}[tp]
+\input{callpath.tex}
+\caption{مسیر کامل یک فراخوانی \lr{\texttt{getppid()}} در پوسته‌ی سطح ۲ (\lr{pid 3})}
+\end{figure}
+
+مسیر کامل در شکل ۱ آمده است؛ مراحل آن به ترتیب:
+\begin{enumerate}[label=\arabic*.]
+\item پوسته \code{getppid()} را صدا می‌زند (\code{sh.c:188-189})؛ \lr{wrapper} در \code{ulib.c:26} تابع \code{usyscall} را صدا می‌زند که شماره‌ی \code{24} را در \code{a7} می‌گذارد و \code{ecall} اجرا می‌کند.
+\item \code{ecall} در حالت \lr{U} استثنایی با \code{scause = 8} می‌سازد. چون \code{start.c:16} این استثنا را با \code{medeleg} به حالت \lr{S} سپرده، پردازنده آدرس \code{ecall} را در \code{sepc} می‌گذارد، به حالت \lr{S} می‌رود و به \code{stvec = uservec} می‌پرد.
+\item \code{uservec} (\code{trap.S:8-50}) همه‌ی ثبات‌های کاربر (از جمله \code{a7} در آفست \code{128}) را در \lr{trapframe} ذخیره می‌کند و \code{usertrap} را صدا می‌زند.
+\item \code{usertrap} (\code{trap.c:39-46}) از \code{scause = 8} می‌فهمد که درخواست فراخوان سیستمی است، \code{sepc} را ۴ بایت جلو می‌برد تا برگشت به دستور بعد از \code{ecall} باشد (وگرنه همان \code{ecall} دوباره اجرا می‌شد) و \code{syscall(tf)} را صدا می‌زند.
+\item \code{syscall} (\code{syscall.c:59-61}) شماره را از \code{tf->a7} می‌خواند، بازه‌ی \code{0 < num < NSYSCALL} را بررسی می‌کند و \code{handlers[24] = sys\_getppid} را اجرا می‌کند؛ مقدار برگشتی در \code{tf->a0} نوشته می‌شود.
+\item \code{sys\_getppid} (\code{sysproc.c:49-53}) با \code{myproc()} رکورد پردازه‌ی جاری (\code{current}) را می‌گیرد و \code{parent\_pid} آن را برمی‌گرداند.
+\item \code{usertrapret} حالت برگشت به \lr{U} را آماده می‌کند و \code{userret} ثبات‌ها را از \lr{trapframe} برمی‌گرداند؛ \code{ld a0, 72(t6)} مقدار \lr{PPID} را در \code{a0} می‌گذارد و \code{sret} به دستور بعد از \code{ecall} برمی‌گردد. \code{usyscall} مقدار \code{a0} را برمی‌گرداند و پوسته آن را چاپ می‌کند.
+\end{enumerate}
+
+%==============================================================================
+\section{آزمایش}
+
+\subsection{مراحل}
+\begin{enumerate}[label=\arabic*.]
+\item ساخت و اجرا: \code{make} و سپس \code{make qemu}. (روی \lr{macOS} از \code{riscv64-elf-gcc} و \lr{QEMU} نصب‌شده با \lr{Homebrew} استفاده شد.)
+\item در پوسته‌ی ریشه: \code{getppid} و \code{ps}.
+\item \code{shell} برای باز کردن پوسته‌ی سطح ۲، و دوباره \code{getppid} و \code{ps}؛ همین کار برای سطح ۳.
+\item \code{exit} و اجرای \code{getppid} در سطح ۲ و سطح ۱، تا معلوم شود بعد از برگشت هم مقدار درست است.
+\item اجرای چند فرمان قدیمی (\code{ls}، \code{echo}، \code{uptime}) و در پایان آزمون‌های خودکار \code{make test} و \code{make qemu-smoke}.
+\end{enumerate}
+
+\subsection{خروجی در پوسته‌ی اصلی و پوسته‌های تودرتو}
+
+\begin{latin}
+\lstinputlisting{output/qemu_getppid.txt}
+\end{latin}
+
+\begin{center}
+\begin{tabular}{ccccc}
+\toprule
+\textbf{سطح پوسته} & \code{getpid()} & \code{getppid()} & \textbf{ستون \lr{PPID} در \lr{ps}} & \textbf{والد} \\
+\midrule
+۱ (ریشه) & \lr{2} & \lr{1} & \lr{1} & \code{init} \\
+۲ & \lr{3} & \lr{2} & \lr{2} & پوسته‌ی ریشه \\
+۳ & \lr{4} & \lr{3} & \lr{3} & پوسته‌ی سطح ۲ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+در هر سطح، خروجی \code{getppid} با ستون \code{PPID} سطر پردازه‌ی \code{RUNNING} در خروجی \code{ps} یکی است. \code{ps} این ستون را با فراخوان جداگانه‌ی \code{SYS\_ps} از همان فیلد \code{parent\_pid} می‌خواند (\code{proc.c:216})، پس دو مسیر مستقل نتیجه‌ی یکسان داده‌اند.
+پس از \code{exit}، \code{current} به پردازه‌ی والد برمی‌گردد و \code{getppid} در سطح ۲ و ۱ دوباره همان مقدارهای قبلی (\code{2} و \code{1}) را می‌دهد.
+
+\subsection{دستورهای قبلی}
+در انتهای اجرای بالا \code{ls}، \code{echo} و \code{uptime} مثل قبل کار کردند. آزمون‌های خودکار مخزن هم پس از تغییرات موفق بودند؛ \code{make qemu-smoke} فرمان‌های \code{help}، \code{hello}، \code{welcome}، \code{ls}، \code{mkdir}، \code{cd}، \code{pwd}، \code{echo}، \code{uptime}، \code{sleep}، \code{ps}، \code{history}، \code{shell} و \code{exit} را اجرا و خروجی‌شان را بررسی می‌کند، و حالا \code{getppid} را هم در سه سطح پوسته بررسی می‌کند:
+
+\noindent\begin{minipage}{\linewidth}
+\begin{latin}
+\lstinputlisting{output/tests.txt}
+\end{latin}
+\end{minipage}
+
+\end{document}

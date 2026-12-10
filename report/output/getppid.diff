@@ -1,0 +1,58 @@
+diff --git a/kernel/syscall.h b/kernel/syscall.h
+--- a/kernel/syscall.h
++++ b/kernel/syscall.h
+@@ -29,3 +29,4 @@
+ #define SYS_leave_child 23
+-#define NSYSCALL      24
++#define SYS_getppid   24
++#define NSYSCALL      25
+ 
+diff --git a/kernel/syscall.c b/kernel/syscall.c
+--- a/kernel/syscall.c
++++ b/kernel/syscall.c
+@@ -18,2 +18,3 @@ int sys_ps(struct trapframe *); int sys_pwd(struct trapframe *); int sys_uptime(
+ int sys_enter_child(struct trapframe *); int sys_leave_child(struct trapframe *);
++int sys_getppid(struct trapframe *);
+ 
+@@ -28,2 +29,3 @@ static int (*handlers[NSYSCALL])(struct trapframe *) = {
+   [SYS_enter_child] = sys_enter_child, [SYS_leave_child] = sys_leave_child,
++  [SYS_getppid] = sys_getppid,
+ };
+diff --git a/kernel/sysproc.c b/kernel/sysproc.c
+--- a/kernel/sysproc.c
++++ b/kernel/sysproc.c
+@@ -48,2 +48,8 @@ int sys_getpid(struct trapframe *tf) {
+ 
++int sys_getppid(struct trapframe *tf) {
++  (void)tf;
++  struct proc *p = myproc();
++  return p ? p->parent_pid : -1;
++}
++
+ int sys_sleep(struct trapframe *tf) {
+diff --git a/user/user.h b/user/user.h
+--- a/user/user.h
++++ b/user/user.h
+@@ -23,2 +23,3 @@ int exec(const char *name);
+ int getpid(void);
++int getppid(void);
+ int sleep(int ticks);
+diff --git a/user/ulib.c b/user/ulib.c
+--- a/user/ulib.c
++++ b/user/ulib.c
+@@ -25,2 +25,3 @@ int exec(const char *name) { return (int)usyscall(SYS_exec, (long)name, 0, 0, 0,
+ int getpid(void) { return (int)usyscall(SYS_getpid, 0, 0, 0, 0, 0); }
++int getppid(void) { return (int)usyscall(SYS_getppid, 0, 0, 0, 0, 0); }
+ int sleep(int ticks) { return (int)usyscall(SYS_sleep, ticks, 0, 0, 0, 0); }
+diff --git a/user/sh.c b/user/sh.c
+--- a/user/sh.c
++++ b/user/sh.c
+@@ -68,2 +68,3 @@ static void help(void) {
+   uputs("  ps              list processes\n");
++  uputs("  getppid         print this shell's pid and parent pid\n");
+   uputs("  sleep TICKS     pause this shell for timer ticks\n");
+@@ -186,2 +187,4 @@ void sh_main(void) {
+     } else if (!ustrcmp(argv[0], "ps")) cmd_ps();
++    else if (!ustrcmp(argv[0], "getppid"))
++      uprintf("getppid: pid %d, parent pid %d\n", getpid(), getppid());
+     else if (!ustrcmp(argv[0], "sleep")) {

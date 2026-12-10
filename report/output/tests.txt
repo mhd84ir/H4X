@@ -1,0 +1,5 @@
+$ make test
+[H4X] build smoke test passed
+[H4X] assignment hooks present
+$ make qemu-smoke
+[H4X] QEMU smoke test passed

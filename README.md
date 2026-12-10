@@ -262,6 +262,14 @@ The smoke test boots the kernel, exercises file commands, timers, process
 inspection, nested shells, `getppid` at each shell level, history, and clean
 shutdown.
 
+## getppid project report
+
+The report for the `getppid` project (in Persian) is
+[`report/getppid_report.pdf`](report/getppid_report.pdf). It lists the changed
+files, traces a `getppid` call from the shell into the kernel and back, and
+shows the test output in the root and nested shells. The LaTeX source is in
+the same folder (build it with `xelatex getppid_report.tex`).
+
 ## Design notes
 
 `kernel/main.c` initializes the major kernel subsystems in a readable order.
