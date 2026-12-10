@@ -221,6 +221,7 @@ welcome
 hello [NAME]
 rm PATH
 ps
+getppid
 sleep TICKS
 uptime
 history
@@ -232,6 +233,10 @@ exit
 `welcome` is a text file stored at `/welcome`, not an executable program. Use
 `cat /welcome` from any directory. The `hello` command is a user-space C
 program linked into the image; it prints a greeting and optionally a name.
+
+`getppid` prints the process identifier of the current shell and of its
+parent, using the `getppid` system call. In the root shell the parent is
+`init` (pid 1); in a nested shell it is the shell that opened it.
 
 `sleep` pauses the current process for the requested number of timer ticks.
 The `shell` command creates a nested shell process. Each nested shell has its
@@ -254,7 +259,8 @@ make qemu-smoke
 ```
 
 The smoke test boots the kernel, exercises file commands, timers, process
-inspection, nested shells, history, and clean shutdown.
+inspection, nested shells, `getppid` at each shell level, history, and clean
+shutdown.
 
 ## Design notes
 
